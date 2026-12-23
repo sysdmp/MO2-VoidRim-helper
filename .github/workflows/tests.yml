@@ -1,0 +1,34 @@
+name: MO2 tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Fetch MO2 2.5.2
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'MO2.7z'
+          $url = 'https://github.com/ModOrganizer2/modorganizer/releases/download/v2.5.2/Mod.Organizer-2.5.2.7z'
+          curl.exe --fail --location --retry 3 --output $archive $url
+          if ($LASTEXITCODE) { throw 'MO2 download failed' }
+          $expected = 'E6376EFD87FD5DDD95AEE959405E8F067AFA526EA6C2C0C5AA03C5108BF4A815'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expected) { throw 'MO2 checksum mismatch' }
+          7z x $archive "-o$env:RUNNER_TEMP\MO2" -y
+      - name: Run tests with MO2 bindings
+        run: uv run --no-project --isolated --python 3.12 python -B run_tests.py "$env:RUNNER_TEMP\MO2"

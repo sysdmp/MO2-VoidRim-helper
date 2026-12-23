@@ -47,8 +47,7 @@ would duplicate the install callback.
 
 ## Tests
 
-Run `python -B -m unittest test_helper` in a matching Python 3.12 environment
-with MO2's PyQt6 and mobase bindings, DLLs and Qt platform plugin on their
-respective search paths. Tests use offscreen widgets and a stand-in organizer.
+Run `uv run --no-project --isolated --python 3.12 python -B run_tests.py "C:\path\to\MO2"`
+on Windows with MO2 2.5.2. Tests use offscreen widgets and a stand-in organizer.
 For a live check, launch a tool, confirm Unlock stays hidden and close the
 tool to confirm MO2 unlocks. Repeat with the setting off.
