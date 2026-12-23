@@ -34,9 +34,9 @@ def _is_unlock(button):
 
 
 class _ButtonFilter(QObject):
-    def __init__(self, organizer):
+    def __init__(self, enabled):
         super().__init__()
-        self.organizer = organizer
+        self.enabled = enabled
 
     def eventFilter(self, obj, event):
         if event.type() != QEvent.Type.Show or not isinstance(obj, QPushButton):
@@ -50,7 +50,7 @@ class _ButtonFilter(QObject):
         else:
             return False
 
-        if self.organizer.isPluginEnabled(NAME) and self.organizer.pluginSetting(NAME, setting):
+        if self.enabled(setting):
             obj.hide()
         return False
 
@@ -78,21 +78,49 @@ def _download_version(downloads, mod):
     return None
 
 
-class VoidrimHelper(mobase.IPluginTool):
+class _Helper:
+    def name(self):
+        return NAME
+
+    def author(self):
+        return "sysdmp"
+
+    def description(self):
+        return "Customize Mod Organizer for VoidRim."
+
+    def version(self):
+        return mobase.VersionInfo(0, 4, 0)
+
+    def enabledByDefault(self):
+        return True
+
+    def _enabled(self, key):
+        return self._organizer.isPluginEnabled(NAME)
+
     def init(self, organizer):
         self._organizer = organizer
         if not organizer.modList().onModInstalled(self._installed):
             return False
-        self._filter = _ButtonFilter(organizer)
+        self._filter = _ButtonFilter(self._enabled)
         QApplication.instance().installEventFilter(self._filter)
         return True
 
     def _installed(self, mod):
         host = self._organizer
-        if host.isPluginEnabled(NAME) and host.pluginSetting(NAME, FIX_VERSION):
+        if self._enabled(FIX_VERSION):
             version = _download_version(host.downloadsPath(), mod)
             if version is not None:
                 mod.setVersion(version)
+
+
+class VoidrimHelper(_Helper, mobase.IPlugin):
+    def settings(self):
+        return []
+
+
+class DeveloperHelper(_Helper, mobase.IPluginTool):
+    def _enabled(self, key):
+        return super()._enabled(key) and self._organizer.pluginSetting(NAME, key)
 
     def displayName(self):
         return "Voidrim helper - Fix installed versions"
@@ -125,21 +153,6 @@ class VoidrimHelper(mobase.IPluginTool):
             for mod, version in changes:
                 mod.setVersion(version)
 
-    def name(self):
-        return NAME
-
-    def author(self):
-        return "sysdmp"
-
-    def description(self):
-        return "Hide Sort and Unlock and correct installed versions from download metadata."
-
-    def version(self):
-        return mobase.VersionInfo(0, 3, 0)
-
-    def enabledByDefault(self):
-        return True
-
     def settings(self):
         return [
             mobase.PluginSetting(
@@ -155,4 +168,8 @@ class VoidrimHelper(mobase.IPluginTool):
 
 
 def createPlugin():
+    # MO2 registers Tools commands by interface, so choose the interface at load time.
+    root = Path(QCoreApplication.applicationDirPath())
+    if (root / "plugins" / "data" / "voidrim-dev.txt").is_file():
+        return DeveloperHelper()
     return VoidrimHelper()

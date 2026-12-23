@@ -3,7 +3,9 @@
 A small Python plugin for Mod Organizer 2.5.2.
 
 Copy only `voidrim_helper.py` into MO2's `plugins` directory and restart MO2.
-The plugin and all options are enabled by default.
+By default, Unlock and Sort are hidden and automatic version correction is
+always on. To expose all three toggles and the manual Tools command, create
+an empty `plugins/data/voidrim-dev.txt` and restart MO2.
 
 ## Hide Unlock
 

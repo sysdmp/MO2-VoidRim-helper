@@ -14,6 +14,35 @@ from PyQt6.QtWidgets import (
 import voidrim_helper as helper
 
 
+class MarkerTests(unittest.TestCase):
+    def test_startup_modes(self):
+        with TemporaryDirectory() as root, patch.object(
+            helper.QCoreApplication, "applicationDirPath", return_value=root
+        ):
+            marker = Path(root) / "plugins" / "data" / "voidrim-dev.txt"
+            normal = helper.createPlugin()
+            self.assertIsInstance(normal, mobase.IPlugin)
+            self.assertNotIsInstance(normal, mobase.IPluginTool)
+            self.assertEqual(normal.settings(), [])
+            self.assertFalse(hasattr(normal, "display"))
+
+            marker.parent.mkdir(parents=True)
+            marker.touch()
+            dev = helper.createPlugin()
+            self.assertIsInstance(dev, mobase.IPluginTool)
+            self.assertEqual(dev.name(), normal.name())
+            self.assertEqual(dev.version(), normal.version())
+            self.assertEqual({s.key: s.default_value for s in dev.settings()}, {
+                "hide_sort_button": True,
+                "hide_unlock_button": True,
+                "fix_version_on_install": True,
+            })
+
+            marker.unlink()
+            self.assertEqual(helper.createPlugin().settings(), [])
+            self.assertEqual(len(dev.settings()), 3)
+
+
 class LockTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -21,7 +50,7 @@ class LockTests(unittest.TestCase):
 
     def setUp(self):
         self.enabled = self.hide = True
-        self.plugin = helper.createPlugin()
+        self.plugin = helper.DeveloperHelper()
         self.assertTrue(self.plugin.init(self))
         self.addCleanup(self.app.removeEventFilter, self.plugin._filter)
 
@@ -71,6 +100,20 @@ class LockTests(unittest.TestCase):
             button.setParent(None)
             self.assertTrue(self.add("Unlock").isHidden())
             self.assertTrue(self.window.isVisible())
+
+    def test_forced_buttons_ignore_saved_opt_outs(self):
+        self.hide = self.sort_hidden = False
+        normal = helper.VoidrimHelper()
+        self.assertTrue(normal.init(self))
+        self.addCleanup(self.app.removeEventFilter, normal._filter)
+        self.panel()
+        self.window.setObjectName("MainWindow")
+        self.assertTrue(self.add("Unlock").isHidden())
+        button = QPushButton("Sort")
+        button.setObjectName("sortButton")
+        self.buttons.addWidget(button)
+        self.app.processEvents()
+        self.assertTrue(button.isHidden())
 
     def test_sort_button_and_replacement(self):
         settings = {s.key: s.default_value for s in self.plugin.settings()}
@@ -139,11 +182,20 @@ class VersionTests(unittest.TestCase):
         self.mod.installationFile.return_value = "Example.zip"
         self.host = Mock()
         self.host.downloadsPath.return_value = temp.name
-        self.plugin = helper.createPlugin()
+        self.plugin = helper.DeveloperHelper()
         self.assertTrue(self.plugin.init(self.host))
         self.addCleanup(self.app.removeEventFilter, self.plugin._filter)
         self.mods = self.host.modList()
         self.install = self.mods.onModInstalled.call_args.args[0]
+
+    def test_forced_version_ignores_saved_opt_out(self):
+        self.host.pluginSetting.return_value = False
+        normal = helper.VoidrimHelper()
+        self.assertTrue(normal.init(self.host))
+        self.addCleanup(self.app.removeEventFilter, normal._filter)
+        self.mods.onModInstalled.call_args.args[0](self.mod)
+        self.mod.setVersion.assert_called_once_with(mobase.VersionInfo("2.1"))
+        self.host.pluginSetting.assert_not_called()
 
     def test_install(self):
         settings = {s.key: s.default_value for s in self.plugin.settings()}
