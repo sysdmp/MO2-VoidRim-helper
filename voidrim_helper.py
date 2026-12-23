@@ -89,7 +89,7 @@ class _Helper:
         return "Customize Mod Organizer for VoidRim."
 
     def version(self):
-        return mobase.VersionInfo(0, 4, 1)
+        return mobase.VersionInfo(0, 4, 2)
 
     def enabledByDefault(self):
         return True
