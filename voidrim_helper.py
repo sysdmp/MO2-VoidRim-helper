@@ -7,7 +7,7 @@ from PyQt6.QtCore import QCoreApplication, QEvent, QObject, QSettings
 from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 FIX_VERSION = "fix_version_on_install"
-NAME = "Voidrim helper"
+NAME = "VoidRim helper"
 HIDE_SORT = "hide_sort_button"
 HIDE_UNLOCK = "hide_unlock_button"
 
@@ -89,7 +89,7 @@ class _Helper:
         return "Customize Mod Organizer for VoidRim."
 
     def version(self):
-        return mobase.VersionInfo(0, 4, 0)
+        return mobase.VersionInfo(0, 4, 1)
 
     def enabledByDefault(self):
         return True
@@ -113,7 +113,7 @@ class _Helper:
                 mod.setVersion(version)
 
 
-class VoidrimHelper(_Helper, mobase.IPlugin):
+class VoidRimHelper(_Helper, mobase.IPlugin):
     def settings(self):
         return []
 
@@ -123,7 +123,7 @@ class DeveloperHelper(_Helper, mobase.IPluginTool):
         return super()._enabled(key) and self._organizer.pluginSetting(NAME, key)
 
     def displayName(self):
-        return "Voidrim helper - Fix installed versions"
+        return f"{NAME} - Fix installed versions"
 
     def tooltip(self):
         return "Review the number of installed versions that differ from download metadata."
@@ -172,4 +172,4 @@ def createPlugin():
     root = Path(QCoreApplication.applicationDirPath())
     if (root / "plugins" / "data" / "voidrim-dev.txt").is_file():
         return DeveloperHelper()
-    return VoidrimHelper()
+    return VoidRimHelper()

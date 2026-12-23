@@ -62,12 +62,12 @@ class LockTests(unittest.TestCase):
         return True
 
     def isPluginEnabled(self, name):
-        return self.enabled and name == "Voidrim helper"
+        return self.enabled and name == "VoidRim helper"
 
     def pluginSetting(self, name, key):
         if key == "hide_sort_button":
-            return self.sort_hidden and name == "Voidrim helper"
-        return self.hide and (name, key) == ("Voidrim helper", "hide_unlock_button")
+            return self.sort_hidden and name == "VoidRim helper"
+        return self.hide and (name, key) == ("VoidRim helper", "hide_unlock_button")
 
     def panel(self, window_type=QWidget):
         self.window = window_type()
@@ -103,7 +103,7 @@ class LockTests(unittest.TestCase):
 
     def test_forced_buttons_ignore_saved_opt_outs(self):
         self.hide = self.sort_hidden = False
-        normal = helper.VoidrimHelper()
+        normal = helper.VoidRimHelper()
         self.assertTrue(normal.init(self))
         self.addCleanup(self.app.removeEventFilter, normal._filter)
         self.panel()
@@ -190,7 +190,7 @@ class VersionTests(unittest.TestCase):
 
     def test_forced_version_ignores_saved_opt_out(self):
         self.host.pluginSetting.return_value = False
-        normal = helper.VoidrimHelper()
+        normal = helper.VoidRimHelper()
         self.assertTrue(normal.init(self.host))
         self.addCleanup(self.app.removeEventFilter, normal._filter)
         self.mods.onModInstalled.call_args.args[0](self.mod)
@@ -201,7 +201,7 @@ class VersionTests(unittest.TestCase):
         settings = {s.key: s.default_value for s in self.plugin.settings()}
         self.assertIs(settings["fix_version_on_install"], True)
         self.install(self.mod)
-        self.host.pluginSetting.assert_called_with("Voidrim helper", "fix_version_on_install")
+        self.host.pluginSetting.assert_called_with("VoidRim helper", "fix_version_on_install")
         self.mod.setVersion.assert_called_once_with(mobase.VersionInfo("2.1"))
 
     def test_disabled(self):

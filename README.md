@@ -1,17 +1,19 @@
-# Voidrim helper
+# VoidRim helper
 
 A small Python plugin for Mod Organizer 2.5.2.
 
-Copy only `voidrim_helper.py` into MO2's `plugins` directory and restart MO2.
+Extract the [release ZIP](https://github.com/sysdmp/MO2-VoidRim-helper/releases/latest) into the MO2 directory and
+restart MO2. The ZIP contains only `plugins/voidrim_helper.py`. For MO2
+download tracking, place the matching `.zip.meta` beside the ZIP in downloads.
+
 By default, Unlock and Sort are hidden and automatic version correction is
 always on. To expose all three toggles and the manual Tools command, create
 an empty `plugins/data/voidrim-dev.txt` and restart MO2.
 
 ## Hide Unlock
 
-To restore Unlock
-on the next launch of a tool, turn off `hide_unlock_button` under **Settings → Plugins
-→ Voidrim helper**.
+To restore Unlock on the next launch of a tool, turn off `hide_unlock_button` under **Settings → Plugins
+→ VoidRim helper**.
 
 While MO2 waits for a process, the helper hides the manual Unlock button.
 MO2 still unlocks normally when the process finishes. If a process hangs,
@@ -39,7 +41,7 @@ replace an incorrect FOMOD version with the version of the downloaded file,
 even when that file is older. Missing or empty metadata and equivalent versions
 are skipped. The archive and download metadata stay unchanged.
 
-**Tools → Voidrim helper - Fix installed versions** runs the same check across
+**Tools → VoidRim helper - Fix installed versions** runs the same check across
 existing mods, including disabled mods. It asks before writing changes and
 remains available when automatic correction is off. It can replace manually
 edited versions. Running the original Version Fixer alongside this helper

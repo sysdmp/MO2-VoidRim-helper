@@ -32,3 +32,32 @@ jobs:
           7z x $archive "-o$env:RUNNER_TEMP\MO2" -y
       - name: Run tests with MO2 bindings
         run: uv run --no-project --isolated --python 3.12 python -B run_tests.py "$env:RUNNER_TEMP\MO2"
+      - name: Build release files
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: uv run --no-project --isolated --python 3.12 python .github/package.py
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: release
+      - name: Publish ZIP and MO2 metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="MO2-VoidRim-helper-${GITHUB_REF_NAME#v}.zip"
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.meta" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "VoidRim helper $GITHUB_REF_NAME"
