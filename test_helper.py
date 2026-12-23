@@ -31,6 +31,8 @@ class MarkerTests(unittest.TestCase):
             dev = helper.createPlugin()
             self.assertIsInstance(dev, mobase.IPluginTool)
             self.assertEqual(dev.name(), normal.name())
+            self.assertEqual(dev.localizedName(), "VoidRim helper")
+            self.assertEqual(dev.displayName(), "VoidRim helper - Fix installed versions")
             self.assertEqual(dev.version(), normal.version())
             self.assertEqual({s.key: s.default_value for s in dev.settings()}, {
                 "hide_sort_button": True,

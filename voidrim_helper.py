@@ -122,6 +122,10 @@ class DeveloperHelper(_Helper, mobase.IPluginTool):
     def _enabled(self, key):
         return super()._enabled(key) and self._organizer.pluginSetting(NAME, key)
 
+    def localizedName(self):
+        # MO2 otherwise uses the Tools command as the settings page title.
+        return NAME
+
     def displayName(self):
         return f"{NAME} - Fix installed versions"
 
