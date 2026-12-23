@@ -1,0 +1,25 @@
+# Voidrim helper
+
+A small Python plugin for Mod Organizer 2.5.2.
+
+Copy only `voidrim_helper.py` into MO2's `plugins` directory and restart MO2.
+The plugin and `hide_unlock_button` are enabled by default. To restore Unlock
+on the next launch of a tool, turn off that setting under **Settings → Plugins
+→ Voidrim helper**.
+
+While MO2 waits for a process, the helper hides the manual Unlock button.
+MO2 still unlocks normally when the process finishes. If a process hangs,
+you may need to close it outside MO2. Exit Now, Cancel and sorting controls
+are unchanged.
+
+MO2 [builds the lock panel dynamically](https://github.com/ModOrganizer2/modorganizer/blob/v2.5.2/src/uilocker.cpp#L220-L353).
+The helper checks the translated button caption and surrounding layout when
+Qt shows a button. Recheck both after upgrading MO2.
+
+## Tests
+
+Run `python -B -m unittest test_helper` in a matching Python 3.12 environment
+with MO2's PyQt6 and mobase bindings, DLLs and Qt platform plugin on their
+respective search paths. Tests use offscreen widgets and a stand-in organizer.
+For a live check, launch a tool, confirm Unlock stays hidden and close the
+tool to confirm MO2 unlocks. Repeat with the setting off.
