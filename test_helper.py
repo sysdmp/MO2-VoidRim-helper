@@ -1,4 +1,4 @@
-"""Exercise the MO2 2.5.2 lock layout with real Qt widgets and a minimal host."""
+"""Exercise the MO2 2.5.2 button layouts and version fixes with real Qt widgets and a minimal host."""
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -36,6 +36,8 @@ class LockTests(unittest.TestCase):
         return self.enabled and name == "Voidrim helper"
 
     def pluginSetting(self, name, key):
+        if key == "hide_sort_button":
+            return self.sort_hidden and name == "Voidrim helper"
         return self.hide and (name, key) == ("Voidrim helper", "hide_unlock_button")
 
     def panel(self, window_type=QWidget):
@@ -69,6 +71,44 @@ class LockTests(unittest.TestCase):
             button.setParent(None)
             self.assertTrue(self.add("Unlock").isHidden())
             self.assertTrue(self.window.isVisible())
+
+    def test_sort_button_and_replacement(self):
+        settings = {s.key: s.default_value for s in self.plugin.settings()}
+        self.sort_hidden = settings["hide_sort_button"]
+        self.assertIs(self.sort_hidden, True)
+        self.hide = False
+        self.panel()
+        self.window.setObjectName("MainWindow")
+        for caption in ("Sort", "Localized caption"):
+            button = QPushButton(caption)
+            button.setObjectName("sortButton")
+            self.buttons.addWidget(button)
+            self.app.processEvents()
+            self.assertTrue(button.isHidden())
+            button.show()
+            self.assertTrue(button.isHidden())
+            button.setParent(None)
+        self.assertTrue(self.add("Unlock").isVisible())
+        self.assertTrue(self.add("Sort").isVisible())
+
+    def test_sort_scope_and_opt_out(self):
+        self.panel(QDialog)
+        self.sort_hidden = True
+        button = QPushButton("Sort", self.window)
+        button.setObjectName("sortButton")
+        button.show()
+        self.assertTrue(button.isVisible())
+        button.hide()
+        self.window.setObjectName("MainWindow")
+        self.sort_hidden = False
+        button.show()
+        self.assertTrue(button.isVisible())
+        self.assertTrue(self.add("Unlock").isHidden())
+        button.hide()
+        self.sort_hidden = True
+        self.enabled = False
+        button.show()
+        self.assertTrue(button.isVisible())
 
     def test_other_controls(self):
         self.panel()

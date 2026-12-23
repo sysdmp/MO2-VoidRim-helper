@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButt
 
 FIX_VERSION = "fix_version_on_install"
 NAME = "Voidrim helper"
+HIDE_SORT = "hide_sort_button"
 HIDE_UNLOCK = "hide_unlock_button"
 
 
@@ -32,19 +33,24 @@ def _is_unlock(button):
     )
 
 
-class _LockFilter(QObject):
+class _ButtonFilter(QObject):
     def __init__(self, organizer):
         super().__init__()
         self.organizer = organizer
 
     def eventFilter(self, obj, event):
-        if (
-            event.type() == QEvent.Type.Show
-            and isinstance(obj, QPushButton)
-            and _is_unlock(obj)
-            and self.organizer.isPluginEnabled(NAME)
-            and self.organizer.pluginSetting(NAME, HIDE_UNLOCK)
-        ):
+        if event.type() != QEvent.Type.Show or not isinstance(obj, QPushButton):
+            return False
+
+        # Stock MO2 and BPM both name the Plugins panel button sortButton.
+        if obj.objectName() == "sortButton" and obj.window().objectName() == "MainWindow":
+            setting = HIDE_SORT
+        elif _is_unlock(obj):
+            setting = HIDE_UNLOCK
+        else:
+            return False
+
+        if self.organizer.isPluginEnabled(NAME) and self.organizer.pluginSetting(NAME, setting):
             obj.hide()
         return False
 
@@ -77,7 +83,7 @@ class VoidrimHelper(mobase.IPluginTool):
         self._organizer = organizer
         if not organizer.modList().onModInstalled(self._installed):
             return False
-        self._filter = _LockFilter(organizer)
+        self._filter = _ButtonFilter(organizer)
         QApplication.instance().installEventFilter(self._filter)
         return True
 
@@ -126,10 +132,10 @@ class VoidrimHelper(mobase.IPluginTool):
         return "sysdmp"
 
     def description(self):
-        return "Hide Unlock and correct installed versions from download metadata."
+        return "Hide Sort and Unlock and correct installed versions from download metadata."
 
     def version(self):
-        return mobase.VersionInfo(0, 2, 0)
+        return mobase.VersionInfo(0, 3, 0)
 
     def enabledByDefault(self):
         return True
@@ -138,6 +144,9 @@ class VoidrimHelper(mobase.IPluginTool):
         return [
             mobase.PluginSetting(
                 HIDE_UNLOCK, "Hide Unlock while MO2 is waiting for an application.", True
+            ),
+            mobase.PluginSetting(
+                HIDE_SORT, "Hide the Sort button in the Plugins tab.", True
             ),
             mobase.PluginSetting(
                 FIX_VERSION, "Use the download metadata version on installation.", True

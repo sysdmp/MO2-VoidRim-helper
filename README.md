@@ -3,7 +3,7 @@
 A small Python plugin for Mod Organizer 2.5.2.
 
 Copy only `voidrim_helper.py` into MO2's `plugins` directory and restart MO2.
-The plugin and both options are enabled by default.
+The plugin and all options are enabled by default.
 
 ## Hide Unlock
 
@@ -13,8 +13,15 @@ on the next launch of a tool, turn off `hide_unlock_button` under **Settings →
 
 While MO2 waits for a process, the helper hides the manual Unlock button.
 MO2 still unlocks normally when the process finishes. If a process hangs,
-you may need to close it outside MO2. Exit Now, Cancel and sorting controls
-are unchanged.
+you may need to close it outside MO2. Exit Now and Cancel are unchanged.
+
+## Hide Sort
+
+`hide_sort_button` hides the Plugins tab's Sort button whenever MO2 shows
+it, including when Bethesda Plugin Manager replaces the panel. It leaves
+LOOT warnings and other sorting controls alone. To restore the button,
+turn this option off and restart MO2. If BPM is installed, its own
+`enable_sort_button` must also be on.
 
 MO2 [builds the lock panel dynamically](https://github.com/ModOrganizer2/modorganizer/blob/v2.5.2/src/uilocker.cpp#L220-L353).
 The helper checks the translated button caption and surrounding layout when
