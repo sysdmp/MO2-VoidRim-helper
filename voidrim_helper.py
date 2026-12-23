@@ -1,7 +1,12 @@
+from pathlib import Path
+
 import mobase
-from PyQt6.QtCore import QCoreApplication, QEvent, QObject
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtCore import QCoreApplication, QEvent, QObject, QSettings
 from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
+FIX_VERSION = "fix_version_on_install"
 NAME = "Voidrim helper"
 HIDE_UNLOCK = "hide_unlock_button"
 
@@ -44,11 +49,75 @@ class _LockFilter(QObject):
         return False
 
 
-class VoidrimHelper(mobase.IPlugin):
+def _download_version(downloads, mod):
+    archive = mod.installationFile()
+    if not archive:
+        return None
+    current = mod.version().canonicalString()
+    if current == mod.newestVersion().canonicalString():
+        return None
+
+    path = Path(downloads) / (archive + ".meta")
+    if not path.is_file():
+        return None
+    # Qt exposes [General] keys at the root of an INI file.
+    meta = QSettings(str(path), QSettings.Format.IniFormat)
+    meta.setFallbacksEnabled(False)
+    value = meta.value("version")
+    if meta.status() != QSettings.Status.NoError or not isinstance(value, str):
+        return None
+    version = mobase.VersionInfo(value.strip())
+    if version.isValid() and version.canonicalString() != current:
+        return version
+    return None
+
+
+class VoidrimHelper(mobase.IPluginTool):
     def init(self, organizer):
+        self._organizer = organizer
+        if not organizer.modList().onModInstalled(self._installed):
+            return False
         self._filter = _LockFilter(organizer)
         QApplication.instance().installEventFilter(self._filter)
         return True
+
+    def _installed(self, mod):
+        host = self._organizer
+        if host.isPluginEnabled(NAME) and host.pluginSetting(NAME, FIX_VERSION):
+            version = _download_version(host.downloadsPath(), mod)
+            if version is not None:
+                mod.setVersion(version)
+
+    def displayName(self):
+        return "Voidrim helper - Fix installed versions"
+
+    def tooltip(self):
+        return "Review the number of installed versions that differ from download metadata."
+
+    def icon(self):
+        return QIcon()
+
+    def display(self):
+        mods = self._organizer.modList()
+        downloads = self._organizer.downloadsPath()
+        changes = []
+        for name in mods.allMods():
+            mod = mods.getMod(name)
+            if mod is not None:
+                version = _download_version(downloads, mod)
+                if version is not None:
+                    changes.append((mod, version))
+
+        parent = self._parentWidget()
+        if not changes:
+            QMessageBox.information(parent, NAME, "No eligible versions to change.")
+            return
+        yes = QMessageBox.StandardButton.Yes
+        no = QMessageBox.StandardButton.No
+        prompt = f"Replace versions for {len(changes)} installed mods with download versions?"
+        if QMessageBox.question(parent, NAME, prompt, yes | no, no) == yes:
+            for mod, version in changes:
+                mod.setVersion(version)
 
     def name(self):
         return NAME
@@ -57,10 +126,10 @@ class VoidrimHelper(mobase.IPlugin):
         return "sysdmp"
 
     def description(self):
-        return "Customize Mod Organizer for VoidRim."
+        return "Hide Unlock and correct installed versions from download metadata."
 
     def version(self):
-        return mobase.VersionInfo(0, 1, 0)
+        return mobase.VersionInfo(0, 2, 0)
 
     def enabledByDefault(self):
         return True
@@ -69,7 +138,10 @@ class VoidrimHelper(mobase.IPlugin):
         return [
             mobase.PluginSetting(
                 HIDE_UNLOCK, "Hide Unlock while MO2 is waiting for an application.", True
-            )
+            ),
+            mobase.PluginSetting(
+                FIX_VERSION, "Use the download metadata version on installation.", True
+            ),
         ]
 
 

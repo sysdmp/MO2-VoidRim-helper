@@ -1,5 +1,10 @@
 """Exercise the MO2 2.5.2 lock layout with real Qt widgets and a minimal host."""
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
+
+import mobase
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -19,6 +24,13 @@ class LockTests(unittest.TestCase):
         self.plugin = helper.createPlugin()
         self.assertTrue(self.plugin.init(self))
         self.addCleanup(self.app.removeEventFilter, self.plugin._filter)
+
+    def modList(self):
+        return self
+
+    def onModInstalled(self, callback):
+        self.callback = callback
+        return True
 
     def isPluginEnabled(self, name):
         return self.enabled and name == "Voidrim helper"
@@ -72,6 +84,67 @@ class LockTests(unittest.TestCase):
         self.assertTrue(self.add("Unlock").isVisible())
         self.hide, self.enabled = True, False
         self.assertTrue(self.add("Unlock").isVisible())
+
+
+class VersionTests(unittest.TestCase):
+    def setUp(self):
+        self.app = QApplication.instance() or QApplication([])
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.meta = Path(temp.name) / "Example.zip.meta"
+        self.meta.write_text("[General]\nversion=2.1\nnewestVersion=3.0\n")
+        self.mod = Mock()
+        self.mod.version.return_value = mobase.VersionInfo("1.0")
+        self.mod.newestVersion.return_value = mobase.VersionInfo("3.0")
+        self.mod.installationFile.return_value = "Example.zip"
+        self.host = Mock()
+        self.host.downloadsPath.return_value = temp.name
+        self.plugin = helper.createPlugin()
+        self.assertTrue(self.plugin.init(self.host))
+        self.addCleanup(self.app.removeEventFilter, self.plugin._filter)
+        self.mods = self.host.modList()
+        self.install = self.mods.onModInstalled.call_args.args[0]
+
+    def test_install(self):
+        settings = {s.key: s.default_value for s in self.plugin.settings()}
+        self.assertIs(settings["fix_version_on_install"], True)
+        self.install(self.mod)
+        self.host.pluginSetting.assert_called_with("Voidrim helper", "fix_version_on_install")
+        self.mod.setVersion.assert_called_once_with(mobase.VersionInfo("2.1"))
+
+    def test_disabled(self):
+        self.host.pluginSetting.return_value = False
+        self.install(self.mod)
+        self.host.pluginSetting.return_value = True
+        self.host.isPluginEnabled.return_value = False
+        self.install(self.mod)
+        self.mod.setVersion.assert_not_called()
+
+    def test_skip_current_or_equivalent(self):
+        for value in ("3.0", "2.1.0.0"):
+            self.mod.version.return_value = mobase.VersionInfo(value)
+            self.install(self.mod)
+        self.mod.setVersion.assert_not_called()
+
+    def test_missing_or_empty_metadata(self):
+        for text in ("[General]\nversion=\n", "[General]\nnewestVersion=3.0\n"):
+            self.meta.write_text(text)
+            self.install(self.mod)
+        self.mod.installationFile.return_value = "missing.zip"
+        self.install(self.mod)
+        self.mod.installationFile.return_value = ""
+        self.install(self.mod)
+        self.mod.setVersion.assert_not_called()
+
+    def test_manual_confirmation(self):
+        self.mods.allMods.return_value = ["Example"]
+        self.mods.getMod.return_value = self.mod
+        buttons = helper.QMessageBox.StandardButton
+        with patch.object(helper.QMessageBox, "question", side_effect=[buttons.No, buttons.Yes]):
+            self.plugin.display()
+            self.mod.setVersion.assert_not_called()
+            self.plugin.display()
+            self.mod.setVersion.assert_called_once_with(mobase.VersionInfo("2.1"))
 
 
 if __name__ == "__main__":

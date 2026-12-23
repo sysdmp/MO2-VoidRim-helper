@@ -3,8 +3,12 @@
 A small Python plugin for Mod Organizer 2.5.2.
 
 Copy only `voidrim_helper.py` into MO2's `plugins` directory and restart MO2.
-The plugin and `hide_unlock_button` are enabled by default. To restore Unlock
-on the next launch of a tool, turn off that setting under **Settings → Plugins
+The plugin and both options are enabled by default.
+
+## Hide Unlock
+
+To restore Unlock
+on the next launch of a tool, turn off `hide_unlock_button` under **Settings → Plugins
 → Voidrim helper**.
 
 While MO2 waits for a process, the helper hides the manual Unlock button.
@@ -15,6 +19,22 @@ are unchanged.
 MO2 [builds the lock panel dynamically](https://github.com/ModOrganizer2/modorganizer/blob/v2.5.2/src/uilocker.cpp#L220-L353).
 The helper checks the translated button caption and surrounding layout when
 Qt shows a button. Recheck both after upgrading MO2.
+
+## Fix installed versions
+
+Based on the behavior of Souvik Hazra's MO2 Version Fixer 1.0.1.
+With `fix_version_on_install` enabled, the helper checks the installed version
+after each install. If it differs from MO2's newest reported version, the
+helper reads `[General]` → `version` in the archive's `.meta` file. This can
+replace an incorrect FOMOD version with the version of the downloaded file,
+even when that file is older. Missing or empty metadata and equivalent versions
+are skipped. The archive and download metadata stay unchanged.
+
+**Tools → Voidrim helper - Fix installed versions** runs the same check across
+existing mods, including disabled mods. It asks before writing changes and
+remains available when automatic correction is off. It can replace manually
+edited versions. Running the original Version Fixer alongside this helper
+would duplicate the install callback.
 
 ## Tests
 
