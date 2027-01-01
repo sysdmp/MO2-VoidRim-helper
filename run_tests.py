@@ -20,7 +20,7 @@ def main():
 
         ref = os.environ.get("GITHUB_REF", "")
         if ref.startswith("refs/tags/"):
-            version = voidrim_helper.createPlugin().version().canonicalString()
+            version = voidrim_helper.createPlugins()[0].version().canonicalString()
             expected = "refs/tags/v" + version.removesuffix(".0")
             if ref != expected:
                 raise SystemExit(f"Expected {expected}, got {ref}")

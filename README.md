@@ -7,7 +7,7 @@ restart MO2. The ZIP contains only `plugins/voidrim_helper.py`. For MO2
 download tracking, place the matching `.zip.meta` beside the ZIP in downloads.
 
 By default, Unlock and Sort are hidden and automatic version correction is
-always on. To expose all three toggles and the manual Tools command, create
+always on. To expose all three toggles and both Tools commands, create
 an empty `plugins/data/voidrim-dev.txt` and restart MO2.
 
 ## Hide Unlock
@@ -46,6 +46,18 @@ existing mods, including disabled mods. It asks before writing changes and
 remains available when automatic correction is off. It can replace manually
 edited versions. Running the original Version Fixer alongside this helper
 would duplicate the install callback.
+
+## Set VoidRim version
+
+In developer mode, startup reports differences against the active profile's
+release in `VoidRim.compiler_settings` without writing changes. Close
+Wabbajack and choose **Tools → Tool Plugins → Set VoidRim version**. Enter
+a three-part version or keep the current one to repair differences.
+
+Review the preview and confirm to update the compiler settings, version
+separator, Load Order Library uploader and both modlist INIs in
+**VoidRim - Configs**. Leave the uploader's `version_auto_parsing` off.
+The helper preserves `sLastSaveSafeVersion`. Upload and compile separately.
 
 ## Tests
 
