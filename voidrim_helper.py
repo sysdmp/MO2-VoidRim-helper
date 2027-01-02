@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import mobase
+from PyQt6.QtCore import qInfo, qWarning
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QInputDialog, QMessageBox
 from PyQt6.QtCore import QCoreApplication, QEvent, QIODevice, QObject, QSaveFile, QSettings, QTimer
@@ -12,9 +13,107 @@ from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButt
 
 FIX_VERSION = "fix_version_on_install"
 NAME = "VoidRim helper"
-HELPER_VERSION = (0, 5, 0)
+HELPER_VERSION = (0, 6, 0)
 HIDE_SORT = "hide_sort_button"
 HIDE_UNLOCK = "hide_unlock_button"
+CACHE_MOD = "VoidRim - Cache"
+CACHE_RULES = "plugins/data/voidrim-cache.txt"
+GAME_EXECUTABLES = ("skse64_loader.exe", "skyrimse.exe")
+
+
+def _cache_rules(path):
+    """A Data directory pattern and a case-insensitive filename regex per line."""
+    rules = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        directory, sep, pattern = line.partition("|")
+        parts = directory.strip().split("/")
+        if (not sep or not pattern.strip() or parts[0] in ("*", "**") or
+                parts.count("**") > 1 or
+                any(not re.fullmatch(r"[\w .-]+", p) or p != p.strip() or
+                    p.endswith(".") or Path(p).is_reserved()
+                    for p in parts if p not in ("*", "**"))):
+            raise ValueError(f"Invalid cache rule on line {number}")
+        rules.setdefault(tuple(parts), []).append(re.compile(pattern.strip(), re.I))
+    return rules
+
+
+def _plain_dir(path):
+    return path.is_dir() and not path.is_symlink() and not path.is_junction()
+
+
+def _source_dirs(root, parts):
+    """Expand wildcard segments without crossing links or junctions."""
+    if not parts:
+        yield root
+        return
+    first, *rest = parts
+    if first not in ("*", "**"):
+        child = root / first
+        if _plain_dir(child):
+            yield from _source_dirs(child, rest)
+        return
+    if first == "**":
+        yield from _source_dirs(root, rest)
+    try:
+        for child in root.iterdir():
+            if _plain_dir(child):
+                yield from _source_dirs(child, parts if first == "**" else rest)
+    except OSError as error:
+        qWarning(f"{NAME}: cannot scan {root}: {error}")
+
+
+def _cache_dir(root, parts):
+    for part in parts:
+        root /= part
+        root.mkdir(exist_ok=True)
+        if not _plain_dir(root):
+            return None
+    return root
+
+
+def _collect_cache(overwrite, cache, rules):
+    moved = 0
+    if not _plain_dir(overwrite) or not _plain_dir(cache):
+        return 0
+    # Expand before moving anything. Several rules can select the same folder.
+    folders = {}
+    for parts, patterns in rules.items():
+        for folder in _source_dirs(overwrite, parts):
+            folders.setdefault(folder, []).extend(patterns)
+    for source, patterns in folders.items():
+        parts = source.relative_to(overwrite).parts
+        before = moved
+        try:
+            for file in list(source.iterdir()):
+                if not any(p.fullmatch(file.name) for p in patterns):
+                    continue
+                if file.is_symlink() or not file.is_file():
+                    continue
+                target = _cache_dir(cache, parts)
+                if target is None:
+                    raise OSError(f"Unsafe cache directory: {cache.joinpath(*parts)}")
+                dest = target / file.name
+                try:
+                    # Windows rename fails on an existing target or another volume.
+                    if dest.exists() or dest.is_symlink():
+                        raise FileExistsError(str(dest))
+                    file.rename(dest)
+                    moved += 1
+                except OSError as error:
+                    qWarning(f"{NAME}: left {file} in Overwrite: {error}")
+        except OSError as error:
+            qWarning(f"{NAME}: cannot collect {source}: {error}")
+        if moved > before:
+            while source != overwrite:
+                try:
+                    source.rmdir()  # Only empty directories on the matched path.
+                except OSError:
+                    break
+                source = source.parent
+    return moved
 
 
 def _is_unlock(button):
@@ -106,9 +205,37 @@ class _Helper:
         self._organizer = organizer
         if not organizer.modList().onModInstalled(self._installed):
             return False
+        self._game_running = False
+        if not organizer.onAboutToRun(self._starting) or not organizer.onFinishedRun(self._finished):
+            return False
         self._filter = _ButtonFilter(self._enabled)
         QApplication.instance().installEventFilter(self._filter)
         return True
+
+    def _starting(self, application, *_args):
+        # Root Builder may report SKSE twice and MO2 may finish with no name.
+        self._game_running = Path(application).name.casefold() in GAME_EXECUTABLES
+        return True
+
+    def _finished(self, application, exit_code):
+        game, self._game_running = self._game_running, False
+        host = self._organizer
+        if not game or exit_code or not host.isPluginEnabled(NAME):
+            return
+        if application and Path(application).name.casefold() not in GAME_EXECUTABLES:
+            return
+        config = Path(QCoreApplication.applicationDirPath()) / CACHE_RULES
+        try:
+            mods = host.modList()
+            mod = mods.getMod(CACHE_MOD)
+            if not config.is_file() or not mod or not (mods.state(CACHE_MOD) & mobase.ModState.ACTIVE):
+                return
+            moved = _collect_cache(Path(host.overwritePath()), Path(mod.absolutePath()), _cache_rules(config))
+            if moved:
+                qInfo(f"{NAME}: moved {moved} file(s) from Overwrite to {CACHE_MOD}")
+                host.refresh()
+        except (OSError, ValueError, re.error) as error:
+            qWarning(f"{NAME}: cache collection skipped: {error}")
 
     def _installed(self, mod):
         host = self._organizer

@@ -3,12 +3,34 @@
 A small Python plugin for Mod Organizer 2.5.2.
 
 Extract the [release ZIP](https://github.com/sysdmp/MO2-VoidRim-helper/releases/latest) into the MO2 directory and
-restart MO2. The ZIP contains only `plugins/voidrim_helper.py`. For MO2
+restart MO2. The ZIP includes the helper and an optional cache rules example. For MO2
 download tracking, place the matching `.zip.meta` beside the ZIP in downloads.
 
 By default, Unlock and Sort are hidden and automatic version correction is
 always on. To expose all three toggles and both Tools commands, create
 an empty `plugins/data/voidrim-dev.txt` and restart MO2.
+
+## Collect generated caches
+
+Enable a mod named `VoidRim - Cache`. For first-time setup, copy the
+[example](voidrim-cache.txt) from `plugins/data/voidrim-cache.example.txt`
+to `plugins/data/voidrim-cache.txt`. Upgrades leave your rules intact.
+The example includes Open Shaders user preferences. Clearing the cache
+mod also clears those preferences unless you omit those rules. Both
+developer and regular installations read it after a successful SKSE or
+Skyrim SE run. Remove the file or disable the mod to stop collection.
+
+Each UTF-8 line gives a Data-relative folder pattern, a pipe and a
+case-insensitive Python regular expression matching the entire filename.
+Start with a literal folder and separate names with forward slashes.
+Use a whole segment `*` for one directory or `**` for zero or more
+levels (at most one recursive segment per rule). For example,
+`CellOffsets/* | .+\.fco` matches files directly in each plugin folder.
+Blank lines and lines starting
+with `#` are ignored. Only list generated files. Matches include files
+already in Overwrite before launch. The helper preserves relative paths,
+skips linked directories and leaves collisions in Overwrite. Keep both
+locations on the same volume. Review MO2's log for skipped moves.
 
 ## Hide Unlock
 

@@ -8,14 +8,19 @@ version = tag.removeprefix("v")
 repo = os.environ["GITHUB_REPOSITORY"]
 archive = Path("dist") / f"MO2-VoidRim-helper-{version}.zip"
 archive.parent.mkdir(exist_ok=True)
-source = Path("voidrim_helper.py").read_bytes()
-member = "plugins/voidrim_helper.py"
+members = {
+    "plugins/voidrim_helper.py": Path("voidrim_helper.py").read_bytes(),
+    "plugins/data/voidrim-cache.example.txt": Path("voidrim-cache.txt").read_bytes(),
+}
 
 # Keep the same ZIP hash on rebuilds of the same source.
 with ZipFile(archive, "w") as package:
-    package.writestr(ZipInfo(member), source, compress_type=ZIP_DEFLATED)
+    for name, data in members.items():
+        package.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
 with ZipFile(archive) as package:
-    if package.namelist() != [member] or package.read(member) != source:
+    if package.namelist() != list(members) or any(
+        package.read(name) != data for name, data in members.items()
+    ):
         raise SystemExit("Unexpected plugin archive contents")
 
 archive.with_suffix(".zip.meta").write_text(

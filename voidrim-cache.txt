@@ -1,0 +1,16 @@
+# Data-relative directory | full filename regex (case insensitive)
+# Open Shaders Unified Water and generated defaults.
+textures/water/flowmaps | Tamriel-Flowmap\.[0-9]+\.[0-9]+\.-?[0-9]+\.-?[0-9]+\.[0-9a-f]{16}\.dds
+SKSE/Plugins/CommunityShaders/UnifiedWaterCache | .+_cache\.wc
+SKSE/Plugins/CommunityShaders | UWFlowmap\.json|UWLoadOrder\.hash|SettingsDefault\.json
+
+# Reset generated Open Shaders preferences on modlist updates.
+SKSE/Plugins | CommunityShaders_ImGui\.ini
+SKSE/Plugins/CommunityShaders | OpenShadersPresetState\.json|SettingsUser\.json
+
+# Open Shaders compiled bytecode and cache index
+ShaderCache/** | .+\.(bin|cso|vso|pso)
+ShaderCache | Info\.ini|Manifest\.json
+
+# Faster Cell Lookup, one folder per plugin
+CellOffsets/* | .+\.fco

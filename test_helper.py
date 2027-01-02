@@ -67,6 +67,12 @@ class LockTests(unittest.TestCase):
         self.callback = callback
         return True
 
+    def onAboutToRun(self, callback):
+        return True
+
+    def onFinishedRun(self, callback):
+        return True
+
     def isPluginEnabled(self, name):
         return self.enabled and name == "VoidRim helper"
 
@@ -396,6 +402,127 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(self.maintenance.exists())
         self.assertEqual(self.settings["list_version"], "0.0.1")
         self.assertEqual(self.plan().version, "0.0.1")
+
+
+class CacheTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.rules = root / helper.CACHE_RULES
+        self.rules.parent.mkdir(parents=True)
+        self.rules.write_bytes(Path(__file__).with_name("voidrim-cache.txt").read_bytes())
+        self.overwrite = root / "overwrite"
+        self.cache = root / helper.CACHE_MOD
+        self.cache.mkdir()
+        rel = Path("textures/water/flowmaps/Tamriel-Flowmap.91.53.43.26.000142146D107970.dds")
+        self.source = self.overwrite / rel
+        self.target = self.cache / rel
+        self.source.parent.mkdir(parents=True)
+        self.source.write_bytes(b"test dds")
+        self.host = Mock()
+        self.host.overwritePath.return_value = str(self.overwrite)
+        self.mods = self.host.modList()
+        self.mods.state.return_value = mobase.ModState.ACTIVE
+        self.mods.getMod.return_value.absolutePath.return_value = str(self.cache)
+        self.plugin = helper.DeveloperHelper()
+        self.plugin._organizer = self.host
+        app = patch.object(helper.QCoreApplication, "applicationDirPath", return_value=str(root))
+        app.start()
+        self.addCleanup(app.stop)
+
+    def run_game(self):
+        self.assertTrue(self.plugin._starting("mods/Script Extender/root/skse64_loader.exe"))
+        self.assertTrue(self.plugin._starting("root/SKSE64_loader.exe", "", ""))
+        self.plugin._finished("", 0)
+
+    def test_root_builder_and_blank_finish(self):
+        self.run_game()
+        self.assertEqual(self.target.read_bytes(), b"test dds")
+        self.assertFalse(self.source.exists())
+        self.assertEqual(list(self.overwrite.iterdir()), [])
+        self.host.refresh.assert_called_once()
+
+    def test_other_files_and_tools(self):
+        others = [self.source.with_name(name) for name in (
+            "Tamriel-Flowmap.91.53.43.26.invalid.dds", "other.dds", self.source.name + ".tmp"
+        )] + [self.overwrite / self.source.name]
+        for f in others:
+            f.touch()
+        self.plugin._starting("vrgit.exe")
+        self.plugin._finished("", 0)
+        self.plugin._starting("SkyrimSE.exe")
+        self.plugin._finished("", 1)
+        self.assertTrue(self.source.exists())
+        self.run_game()
+        self.assertTrue(self.target.exists())
+        self.assertTrue(all(f.exists() for f in others))
+
+    def test_collision(self):
+        self.target.parent.mkdir(parents=True)
+        self.target.write_bytes(b"keep")
+        self.run_game()
+        self.assertEqual(self.target.read_bytes(), b"keep")
+        self.assertTrue(self.source.exists())
+        self.host.refresh.assert_not_called()
+
+    def test_missing_or_disabled(self):
+        self.mods.state.return_value = 0
+        self.run_game()
+        self.mods.state.return_value = mobase.ModState.ACTIVE
+        self.rules.unlink()
+        self.run_game()
+        self.assertTrue(self.source.exists())
+        self.host.refresh.assert_not_called()
+
+    def test_bad_rule_does_not_partially_apply(self):
+        original = self.rules.read_text()
+        for invalid in ("../escape | .*", "C:/outside | .*", "textures | [",
+                        "** | .*", "a/**/../b | .*", "a/foo* | .*", "a/**/** | .*"):
+            self.rules.write_text(original + "\n" + invalid)
+            self.run_game()
+            self.assertTrue(self.source.exists())
+
+    def test_cache_directory_depth_and_settings(self):
+        cs = "SKSE/Plugins/CommunityShaders/"
+        collect = [
+            "CellOffsets/_Requiem + USSEP.esp/Tamriel_0000003C.fco",
+            "ShaderCache/Info.ini", "ShaderCache/Manifest.json", "ShaderCache/root.VSO",
+            "ShaderCache/ContentStore/4b/test.bin", "ShaderCache/Particles/Core/test.cso",
+            "ShaderCache/Weather/test.pso", cs + "UnifiedWaterCache/Tamriel_cache.wc",
+            cs + "UWFlowmap.json", cs + "UWLoadOrder.hash", cs + "SettingsDefault.json",
+            cs + "SettingsUser.json", cs + "OpenShadersPresetState.json",
+            "SKSE/Plugins/CommunityShaders_ImGui.ini",
+        ]
+        keep = [
+            "CellOffsets/root.fco", "CellOffsets/mod.esp/sub/test.fco",
+            "ShaderCache/sub/Info.ini", "ShaderCache/other.json", "Other/file.bin",
+            cs + "SettingsUser.json.bak", cs + "OtherPresetState.json",
+            cs + "UnifiedWaterCache/other.wc", "SKSE/Plugins/Other_ImGui.ini",
+        ]
+        for rel in collect + keep:
+            file = self.overwrite / rel
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(rel)
+        self.run_game()
+        for rel in collect:
+            self.assertEqual((self.cache / rel).read_text(), rel)
+            self.assertFalse((self.overwrite / rel).exists())
+        for rel in keep:
+            self.assertEqual((self.overwrite / rel).read_text(), rel)
+            self.assertFalse((self.cache / rel).exists())
+        self.host.refresh.assert_called_once()
+
+    def test_recursive_wildcard_with_literal_suffix_skips_junctions(self):
+        self.rules.write_text("ShaderCache/**/Core | .+[.]bin")
+        real = self.overwrite / "ShaderCache/sub/Core/test.bin"
+        real.parent.mkdir(parents=True)
+        real.touch()
+        with patch.object(Path, "is_junction", lambda p: p.name == "sub"):
+            self.run_game()
+        self.assertTrue(real.exists())
+        self.run_game()
+        self.assertTrue((self.cache / "ShaderCache/sub/Core/test.bin").exists())
 
 
 if __name__ == "__main__":
